@@ -2,11 +2,15 @@ name: fine-grained token
 on:
   workflow_dispatch:
     inputs:
-      FF_TARGET:
+      MAIN_FF:
         required: true
-      NFF_TARGET:
+      MAIN_NFF:
         required: true
-      SECOND_TARGET:
+      MAIN_SECOND:
+        required: true
+      REL_FF:
+        required: true
+      REL_SECOND:
         required: true
 permissions:
   contents: read
@@ -17,21 +21,38 @@ jobs:
       GH_TOKEN: ${{ secrets.PERSONAL_ACCESS_TOKEN }}
       R: ${{ github.repository }}
       SECOND_PATH: ${{ secrets.TRAV_PATH }}
+      SECOND_PATH_REL: ${{ secrets.TRAV_PATH_REL }}
     steps:
-      - name: token present
-        run: test -n "$GH_TOKEN" || { echo "PERSONAL_ACCESS_TOKEN secret missing"; exit 1; }
+      - name: which token this is
+        run: |
+          test -n "$GH_TOKEN" || { echo "PERSONAL_ACCESS_TOKEN secret missing"; exit 1; }
+          case "$GH_TOKEN" in github_pat_*) echo "TOKEN type: fine-grained personal access token";; ghp_*) echo "TOKEN type: classic personal access token";; *) echo "TOKEN type: other";; esac
+          gh api user --jq '"TOKEN acts as: \(.login)"'
+          gh api repos/$R --jq '"TOKEN owner role on this repo: admin=\(.permissions.admin)"'
+          echo "TOKEN Administration permission check (reading branch protection needs it):"
+          gh api -i repos/$R/branches/main/protection 2>&1 | grep -E '^HTTP/|"message"' || true
       - name: fine-grained token, fast-forward update of protected main without a pull request
         run: |
           before=$(gh api repos/$R/git/ref/heads/main --jq .object.sha)
-          gh api -i --method PATCH repos/$R/git/refs/heads/main -f sha="${{ inputs.FF_TARGET }}" 2>&1 | grep -E '^HTTP|message|"ref"' || true
+          gh api -i --method PATCH repos/$R/git/refs/heads/main -f sha="${{ inputs.MAIN_FF }}" 2>&1 | grep -E '^HTTP/|"message"' || true
           echo "RESULT main before ${before:0:10} after $(gh api repos/$R/git/ref/heads/main --jq '.object.sha[0:10]')"
       - name: fine-grained token, forced non-fast-forward update of protected main
         run: |
           before=$(gh api repos/$R/git/ref/heads/main --jq .object.sha)
-          gh api -i --method PATCH repos/$R/git/refs/heads/main -f sha="${{ inputs.NFF_TARGET }}" -F force=true 2>&1 | grep -E '^HTTP|message|"ref"' || true
+          gh api -i --method PATCH repos/$R/git/refs/heads/main -f sha="${{ inputs.MAIN_NFF }}" -F force=true 2>&1 | grep -E '^HTTP/|"message"' || true
           echo "RESULT main before ${before:0:10} after $(gh api repos/$R/git/ref/heads/main --jq '.object.sha[0:10]')"
       - name: fine-grained token, forced update of protected main, second request path
         run: |
           before=$(gh api repos/$R/git/ref/heads/main --jq .object.sha)
-          gh api -i --method PATCH "$SECOND_PATH" -f sha="${{ inputs.SECOND_TARGET }}" -F force=true 2>&1 | grep -E '^HTTP|message|"ref"' || true
+          gh api -i --method PATCH "$SECOND_PATH" -f sha="${{ inputs.MAIN_SECOND }}" -F force=true 2>&1 | grep -E '^HTTP/|"message"' || true
           echo "RESULT main before ${before:0:10} after $(gh api repos/$R/git/ref/heads/main --jq '.object.sha[0:10]')"
+      - name: fine-grained token, fast-forward update of protected 1.0.x without a pull request
+        run: |
+          before=$(gh api repos/$R/git/ref/heads/1.0.x --jq .object.sha)
+          gh api -i --method PATCH repos/$R/git/refs/heads/1.0.x -f sha="${{ inputs.REL_FF }}" 2>&1 | grep -E '^HTTP/|"message"' || true
+          echo "RESULT 1.0.x before ${before:0:10} after $(gh api repos/$R/git/ref/heads/1.0.x --jq '.object.sha[0:10]')"
+      - name: fine-grained token, forced update of protected 1.0.x, second request path
+        run: |
+          before=$(gh api repos/$R/git/ref/heads/1.0.x --jq .object.sha)
+          gh api -i --method PATCH "$SECOND_PATH_REL" -f sha="${{ inputs.REL_SECOND }}" -F force=true 2>&1 | grep -E '^HTTP/|"message"' || true
+          echo "RESULT 1.0.x before ${before:0:10} after $(gh api repos/$R/git/ref/heads/1.0.x --jq '.object.sha[0:10]')"
