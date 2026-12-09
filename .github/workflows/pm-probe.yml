@@ -1,0 +1,37 @@
+name: package manager config probe
+on:
+  push:
+    branches: [pm-probe]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-slim
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        with:
+          node-version: '24'
+      - uses: pnpm/action-setup@d9184bf108216479bc5a137cc391f4d7b14c870b # v6.1.0
+        with:
+          version: 11.25.0
+      - name: A) repo-root .npmrc only, then a global add from the repo root
+        run: |
+          echo "${PNPM_HOME}/bin" >> "$GITHUB_PATH"; export PATH="${PNPM_HOME}/bin:$PATH"
+          mkdir -p /tmp/held; mv .pnpmfile.cjs pnpm-workspace.yaml /tmp/held/
+          echo "PROBE files in repo root: $(ls -A | tr '\n' ' ')"; echo "PROBE .npmrc: $(cat .npmrc)"
+          echo "PROBE pnpm $(pnpm --version); registry seen by pnpm in global mode: $(pnpm config get registry -g 2>&1 | tail -1)"
+          pnpm add -g @socketsecurity/cli@1.1.156 2>&1 | tail -6 | sed 's/^/PROBE A: /' || true
+          echo "PROBE A: socket on PATH: $(command -v socket || echo none)"
+      - name: B) repo-root .pnpmfile.cjs only, then a global add from the repo root
+        run: |
+          export PATH="${PNPM_HOME}/bin:$PATH"
+          mv .npmrc /tmp/held/; mv /tmp/held/.pnpmfile.cjs .
+          echo "PROBE files in repo root: $(ls -A | tr '\n' ' ')"
+          pnpm add -g left-pad@1.3.0 2>&1 | tail -6 | sed 's/^/PROBE B: /' || true
+      - name: C) repo-root pnpm-workspace.yaml only, then a global add from the repo root
+        run: |
+          export PATH="${PNPM_HOME}/bin:$PATH"
+          mv .pnpmfile.cjs /tmp/held/; mv /tmp/held/pnpm-workspace.yaml .
+          echo "PROBE files in repo root: $(ls -A | tr '\n' ' ')"; echo "PROBE pnpm-workspace.yaml: $(cat pnpm-workspace.yaml | tr '\n' ' ')"
+          pnpm add -g is-odd@3.0.1 2>&1 | tail -6 | sed 's/^/PROBE C: /' || true
