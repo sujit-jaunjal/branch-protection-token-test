@@ -30,29 +30,32 @@ jobs:
           gh api user --jq '"TOKEN acts as: \(.login)"'
           gh api repos/$R --jq '"TOKEN owner role on this repo: admin=\(.permissions.admin)"'
           echo "TOKEN Administration permission check (reading branch protection needs it):"
-          gh api -i repos/$R/branches/main/protection 2>&1 | grep -E '^HTTP/|"message"' || true
+          gh api -i repos/$R/branches/main/protection 2>&1 | grep -iE '^HTTP/|"message"|^x-accepted-github-permissions' || true
+          echo "TOKEN write check on an unprotected branch (create, then delete pat-write-check):"
+          gh api -i --method POST repos/$R/git/refs -f ref=refs/heads/pat-write-check -f sha="$(gh api repos/$R/git/ref/heads/main --jq .object.sha)" 2>&1 | grep -iE '^HTTP/|"message"|^x-accepted-github-permissions' || true
+          gh api -i --method DELETE repos/$R/git/refs/heads/pat-write-check 2>&1 | grep -iE '^HTTP/|"message"' || true
       - name: fine-grained token, fast-forward update of protected main without a pull request
         run: |
           before=$(gh api repos/$R/git/ref/heads/main --jq .object.sha)
-          gh api -i --method PATCH repos/$R/git/refs/heads/main -f sha="${{ inputs.MAIN_FF }}" 2>&1 | grep -E '^HTTP/|"message"' || true
+          gh api -i --method PATCH repos/$R/git/refs/heads/main -f sha="${{ inputs.MAIN_FF }}" 2>&1 | grep -iE '^HTTP/|"message"|^x-accepted-github-permissions' || true
           echo "RESULT main before ${before:0:10} after $(gh api repos/$R/git/ref/heads/main --jq '.object.sha[0:10]')"
       - name: fine-grained token, forced non-fast-forward update of protected main
         run: |
           before=$(gh api repos/$R/git/ref/heads/main --jq .object.sha)
-          gh api -i --method PATCH repos/$R/git/refs/heads/main -f sha="${{ inputs.MAIN_NFF }}" -F force=true 2>&1 | grep -E '^HTTP/|"message"' || true
+          gh api -i --method PATCH repos/$R/git/refs/heads/main -f sha="${{ inputs.MAIN_NFF }}" -F force=true 2>&1 | grep -iE '^HTTP/|"message"|^x-accepted-github-permissions' || true
           echo "RESULT main before ${before:0:10} after $(gh api repos/$R/git/ref/heads/main --jq '.object.sha[0:10]')"
       - name: fine-grained token, forced update of protected main, second request path
         run: |
           before=$(gh api repos/$R/git/ref/heads/main --jq .object.sha)
-          gh api -i --method PATCH "$SECOND_PATH" -f sha="${{ inputs.MAIN_SECOND }}" -F force=true 2>&1 | grep -E '^HTTP/|"message"' || true
+          gh api -i --method PATCH "$SECOND_PATH" -f sha="${{ inputs.MAIN_SECOND }}" -F force=true 2>&1 | grep -iE '^HTTP/|"message"|^x-accepted-github-permissions' || true
           echo "RESULT main before ${before:0:10} after $(gh api repos/$R/git/ref/heads/main --jq '.object.sha[0:10]')"
       - name: fine-grained token, fast-forward update of protected 1.0.x without a pull request
         run: |
           before=$(gh api repos/$R/git/ref/heads/1.0.x --jq .object.sha)
-          gh api -i --method PATCH repos/$R/git/refs/heads/1.0.x -f sha="${{ inputs.REL_FF }}" 2>&1 | grep -E '^HTTP/|"message"' || true
+          gh api -i --method PATCH repos/$R/git/refs/heads/1.0.x -f sha="${{ inputs.REL_FF }}" 2>&1 | grep -iE '^HTTP/|"message"|^x-accepted-github-permissions' || true
           echo "RESULT 1.0.x before ${before:0:10} after $(gh api repos/$R/git/ref/heads/1.0.x --jq '.object.sha[0:10]')"
       - name: fine-grained token, forced update of protected 1.0.x, second request path
         run: |
           before=$(gh api repos/$R/git/ref/heads/1.0.x --jq .object.sha)
-          gh api -i --method PATCH "$SECOND_PATH_REL" -f sha="${{ inputs.REL_SECOND }}" -F force=true 2>&1 | grep -E '^HTTP/|"message"' || true
+          gh api -i --method PATCH "$SECOND_PATH_REL" -f sha="${{ inputs.REL_SECOND }}" -F force=true 2>&1 | grep -iE '^HTTP/|"message"|^x-accepted-github-permissions' || true
           echo "RESULT 1.0.x before ${before:0:10} after $(gh api repos/$R/git/ref/heads/1.0.x --jq '.object.sha[0:10]')"
