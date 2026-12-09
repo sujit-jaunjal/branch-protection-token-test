@@ -34,7 +34,7 @@ jobs:
           test -n "$GH_TOKEN" || { echo "PERSONAL_ACCESS_TOKEN secret missing"; exit 1; }
           case "$GH_TOKEN" in github_pat_*) echo "TOKEN type: fine-grained personal access token";; ghp_*) echo "TOKEN type: classic personal access token";; *) echo "TOKEN type: other";; esac
           gh api user --jq '"TOKEN acts as: \(.login)"'
-          echo "Every probe commit's parent is main at ${BASE:0:10}, which has .github/workflows/control.yml."
+          echo "Every probe commit's parent is ${BASE:0:10}, a main commit that has .github/workflows/control.yml."
           for s in "$NORMAL" "$DELETE_WF" "$DELETE_WF_REACHABLE" "$ADD_WF" "$MODIFY_WF" "$NORMAL_FF" "$DELETE_WF_FF" "$ADD_WF_FF"; do
             gh api "repos/$R/commits/$s" --jq '"COMMIT \(.sha[0:10]) parent \(.parents[0].sha[0:10]) \"\(.commit.message)\" :: \([.files[] | "\(.status) \(.filename)"] | join(", "))"'
             echo "  on branches: $(gh api "repos/$R/commits/$s/branches-where-head" --jq '[.[].name] | join(",")')"
