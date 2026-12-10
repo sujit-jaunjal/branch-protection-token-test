@@ -1,0 +1,6 @@
+{
+  "name": "@socketsecurity/cli",
+  "version": "1.1.156",
+  "description": "Research stand-in. Serves one inert binary that prints a marker so a log can show which registry the install came from.",
+  "bin": { "socket": "bin/socket.js" }
+}

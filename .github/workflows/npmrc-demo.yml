@@ -1,0 +1,34 @@
+name: npmrc redirect demo
+on:
+  push:
+    branches: [npmrc-demo]
+permissions:
+  contents: read
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        with:
+          node-version: '24'
+      - uses: pnpm/action-setup@d9184bf108216479bc5a137cc391f4d7b14c870b # v6.1.0
+        with:
+          version: 11.25.0
+      - name: Stand up a stand-in registry on localhost, then pack the stand-in package
+        run: |
+          cd standin && npm pack --silent --pack-destination /tmp >/dev/null && cd ..
+          node registry.js /tmp/socketsecurity-cli-1.1.156.tgz &
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:4873/@socketsecurity/cli >/dev/null 2>&1 && break; sleep 1; done
+          echo "DEMO: registry is up"
+      - name: The repository root holds an .npmrc, as a landed commit could add
+        run: |
+          echo "DEMO: .npmrc in the repository root reads: $(cat .npmrc)"
+          echo "DEMO: this file is not under .github/, so a Contents-write token can land it"
+      - name: Run the two commands the Brave workflow runs after checkout
+        run: |
+          echo "${PNPM_HOME}/bin" >> "$GITHUB_PATH"
+          export PATH="${PNPM_HOME}/bin:$PATH"
+          pnpm add -g @socketsecurity/cli@1.1.156 2>&1 | sed 's/^/DEMO install: /'
+          echo "DEMO: socket resolves to $(command -v socket)"
+          socket fix . 2>&1 | sed 's/^/DEMO run: /'
